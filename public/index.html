@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6F8FB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>沪考词汇 · 2026上海高考英语</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 访问口令遮罩 -->
+  <div id="pin-gate" class="pin-gate hidden">
+    <div class="pin-card">
+      <h1>沪考词汇</h1>
+      <p class="muted">输入访问口令</p>
+      <input id="pin-input" type="password" inputmode="numeric" placeholder="口令" autocomplete="off" />
+      <button id="pin-submit" class="btn btn-primary btn-block">进入</button>
+      <p id="pin-error" class="error-text hidden"></p>
+    </div>
+  </div>
+
+  <!-- 顶部极简导航栏 -->
+  <header class="topbar">
+    <button id="btn-back" class="icon-btn hidden" aria-label="返回上一步">← 返回</button>
+    <div id="topbar-title" class="topbar-title">沪考词汇</div>
+    <button id="btn-accent" class="accent-pill" title="切换英音/美音">UK</button>
+  </header>
+
+  <main id="app-main" class="main-shell">
+
+    <!-- STEP 0：首页（任务选择） -->
+    <section id="view-home" class="view">
+      <div class="status-banner">
+        <div class="status-main" id="home-breakpoint-text">同步中…</div>
+        <div class="status-sub" id="home-substats-text"></div>
+      </div>
+
+      <div class="menu-stack">
+        <button class="menu-card menu-card-primary" id="btn-choose-new">
+          <div class="menu-card-title">开始新背</div>
+          <div class="menu-card-desc" id="desc-new-start">#1 起</div>
+        </button>
+
+        <button class="menu-card" id="btn-choose-review">
+          <div class="menu-card-title">开始复习</div>
+          <div class="menu-card-desc" id="desc-review-count">到期 / 错题 / 生词</div>
+        </button>
+      </div>
+
+      <label class="mode-switch-card" for="chk-deep-mode">
+        <div class="mode-switch-title">深度自评模式</div>
+        <input type="checkbox" id="chk-deep-mode" class="toggle-input" />
+      </label>
+    </section>
+
+    <!-- STEP 1：划定范围与词数 -->
+    <section id="view-scope" class="view hidden">
+      <h2 class="step-heading" id="scope-heading">新背词数</h2>
+
+      <div id="review-source-box" class="block hidden">
+        <div class="field-label">来源</div>
+        <div class="source-grid" id="review-source-grid">
+          <button class="pill-btn active" data-source="due">到期 <span id="cnt-due">0</span></button>
+          <button class="pill-btn" data-source="wrong">错题 <span id="cnt-wrong">0</span></button>
+          <button class="pill-btn" data-source="vocab_book">生词 <span id="cnt-vocab">0</span></button>
+          <button class="pill-btn" data-source="range">区间</button>
+        </div>
+      </div>
+
+      <div id="seq-adjust-box" class="block">
+        <div class="field-label" id="seq-adjust-label">起始序号</div>
+        <div class="seq-row">
+          <input type="number" id="input-start-seq" min="1" max="4300" value="1" />
+          <span id="seq-end-wrap" class="hidden">
+            <span class="muted">至</span>
+            <input type="number" id="input-end-seq" min="1" max="4300" value="40" />
+          </span>
+        </div>
+      </div>
+
+      <div class="block">
+        <div class="field-label">词数</div>
+        <div class="stepper-row">
+          <button class="step-btn" id="btn-size-minus">−10</button>
+          <div class="stepper-val"><span id="batch-size-display">40</span> <small>词</small></div>
+          <button class="step-btn" id="btn-size-plus">+10</button>
+        </div>
+        <div class="quick-size-row" id="quick-size-row">
+          <button class="chip-btn" data-size="20">20</button>
+          <button class="chip-btn" data-size="30">30</button>
+          <button class="chip-btn active" data-size="40">40</button>
+          <button class="chip-btn" data-size="50">50</button>
+          <button class="chip-btn" data-size="60">60</button>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <button id="btn-scope-next" class="btn btn-primary btn-block">下一步</button>
+      </div>
+    </section>
+
+    <!-- STEP 2：选择进入方式 -->
+    <section id="view-entry" class="view hidden">
+      <div class="scope-summary-pill" id="entry-summary-pill"></div>
+      <h2 class="step-heading">学习方式</h2>
+
+      <div class="menu-stack">
+        <button class="menu-card" id="btn-enter-browse">
+          <div class="menu-card-title">先浏览再检验</div>
+        </button>
+
+        <button class="menu-card menu-card-primary" id="btn-enter-quiz">
+          <div class="menu-card-title">直接开始</div>
+        </button>
+      </div>
+
+      <div class="block compact-top">
+        <div class="field-label">题型</div>
+        <div class="segmented" id="quiz-mode-group">
+          <button class="seg-btn active" data-qmode="meaning">释义</button>
+          <button class="seg-btn" data-qmode="spell">拼写</button>
+          <button class="seg-btn" data-qmode="mixed">混合</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3A：词卡浏览模式 -->
+    <section id="view-browse" class="view hidden">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="browse-progress-fill"></div>
+      </div>
+      <div class="word-stage">
+        <div class="word-meta-row">
+          <span class="badge-muted" id="browse-seq-badge">#1</span>
+          <span class="badge-warn hidden" id="browse-wrong-badge">错题</span>
+          <button class="vocab-toggle-btn" id="browse-vocab-btn">+ 生词</button>
+        </div>
+
+        <div class="word-hero" id="browse-word">abandon</div>
+
+        <button class="audio-pill" id="browse-audio-btn">
+          <span>🔊</span>
+          <span id="browse-phonetic">/əˈbændən/</span>
+        </button>
+
+        <div class="meanings-box" id="browse-meanings"></div>
+
+        <details class="aux-details" id="browse-aux-details">
+          <summary>例句与笔记</summary>
+          <div class="aux-body" id="browse-aux-body"></div>
+        </details>
+      </div>
+
+      <div class="thumb-bar">
+        <button class="btn btn-ghost" id="btn-browse-prev">上一词</button>
+        <button class="btn btn-primary flex-1" id="btn-browse-next">下一词</button>
+      </div>
+    </section>
+
+    <!-- STEP 3B：考察模式（快速刷词 / 深度自评 / 拼写） -->
+    <section id="view-quiz" class="view hidden">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="quiz-progress-fill"></div>
+      </div>
+
+      <div class="word-stage">
+        <div class="word-meta-row">
+          <span class="badge-muted" id="quiz-seq-badge">#1</span>
+          <span class="badge-retry hidden" id="quiz-retry-badge">重测</span>
+          <button class="vocab-toggle-btn" id="quiz-vocab-btn">+ 生词</button>
+        </div>
+
+        <!-- 释义刷词/自评题面 -->
+        <div id="quiz-meaning-prompt" class="prompt-center">
+          <div class="word-hero tap-reveal" id="quiz-word-hero">abandon</div>
+          <button class="audio-pill" id="quiz-audio-btn">
+            <span>🔊</span>
+            <span id="quiz-phonetic-label">读音</span>
+          </button>
+        </div>
+
+        <!-- 拼写题题面 -->
+        <div id="quiz-spell-prompt" class="hidden">
+          <div class="meanings-box meanings-center" id="quiz-spell-meanings"></div>
+          <div class="center-row">
+            <button class="audio-pill" id="quiz-spell-audio-btn">
+              <span>🔊</span>
+              <span>读音</span>
+            </button>
+          </div>
+          <form id="spell-form" class="spell-form" autocomplete="off">
+            <input
+              id="spell-input"
+              type="text"
+              inputmode="latin"
+              autocapitalize="none"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="输入拼写"
+            />
+            <button type="submit" id="btn-spell-submit" class="btn btn-primary btn-block">提交</button>
+          </form>
+        </div>
+
+        <!-- 展开的中文释义 / 答题反馈区 -->
+        <div id="quiz-feedback" class="feedback-box hidden">
+          <div id="quiz-feedback-banner" class="feedback-banner hidden"></div>
+          <div id="quiz-feedback-word" class="feedback-word hidden"></div>
+          <div id="quiz-feedback-meanings" class="meanings-box"></div>
+          <details class="aux-details" id="quiz-aux-details">
+            <summary>例句与笔记</summary>
+            <div class="aux-body" id="quiz-aux-body"></div>
+          </details>
+        </div>
+      </div>
+
+      <!-- 底部拇指操作区 -->
+      <div class="thumb-zone" id="quiz-thumb-zone">
+        <!-- 展开释义前按钮 -->
+        <button id="btn-reveal-meaning" class="btn btn-primary btn-block hidden">看释义</button>
+
+        <!-- 快速刷词：展开后 -->
+        <div id="quick-action-box" class="stack-gap hidden">
+          <div class="rate-row">
+            <button class="btn btn-danger flex-1" id="btn-quick-unfamiliar">不熟悉</button>
+            <button class="btn btn-success flex-1" id="btn-quick-familiar">熟悉</button>
+          </div>
+          <button class="btn btn-vocab-add btn-block" id="btn-quick-add-vocab">加入生词本</button>
+        </div>
+
+        <!-- 深度自评：展开后三档 -->
+        <div id="deep-rate-box" class="rate-row hidden">
+          <button class="btn btn-danger flex-1" data-rate="0">不认识</button>
+          <button class="btn btn-warn flex-1" data-rate="3">模糊</button>
+          <button class="btn btn-success flex-1" data-rate="5">记住了</button>
+        </div>
+
+        <!-- 拼写题下一题 -->
+        <button id="btn-quiz-next" class="btn btn-primary btn-block hidden">下一题</button>
+      </div>
+    </section>
+
+    <!-- STEP 4：本轮结算 -->
+    <section id="view-summary" class="view hidden">
+      <div class="summary-hero">
+        <div class="summary-score" id="summary-accuracy">100%</div>
+        <div class="summary-sub" id="summary-detail-text"></div>
+      </div>
+
+      <div id="summary-wrong-section" class="block hidden">
+        <div class="field-label">本轮不熟悉 / 错词</div>
+        <div id="summary-wrong-list" class="word-list"></div>
+      </div>
+
+      <div class="bottom-cta stack-gap">
+        <button id="btn-summary-next-batch" class="btn btn-primary btn-block">下一批</button>
+        <button id="btn-summary-vocab" class="btn btn-ghost btn-block">生词本连读</button>
+        <button id="btn-summary-home" class="btn btn-ghost btn-block">回首页</button>
+      </div>
+    </section>
+
+    <!-- TAB 2：生词本 -->
+    <section id="view-vocab" class="view hidden">
+      <div class="status-banner">
+        <div class="status-main">生词本 · <span id="vocab-total-count">0</span> 词</div>
+      </div>
+
+      <div class="thumb-bar" style="margin-top:0;margin-bottom:16px;">
+        <button id="btn-start-autoplay" class="btn btn-primary flex-1">单词连读</button>
+        <button id="btn-quiz-vocab" class="btn btn-ghost">刷生词</button>
+      </div>
+
+      <div id="vocab-list" class="word-list"></div>
+    </section>
+
+    <!-- 生词本连读轮播界面 -->
+    <section id="view-autoplay" class="view hidden">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="autoplay-progress-fill"></div>
+      </div>
+
+      <div class="word-stage autoplay-stage">
+        <div class="word-meta-row">
+          <span class="badge-muted" id="autoplay-seq-badge">#1</span>
+          <span class="badge-autoplay" id="autoplay-timer-badge">3s</span>
+        </div>
+
+        <div class="word-hero" id="autoplay-word">abandon</div>
+
+        <button class="audio-pill" id="autoplay-audio-btn">
+          <span>🔊</span>
+          <span id="autoplay-phonetic">/əˈbændən/</span>
+        </button>
+
+        <div class="meanings-box" id="autoplay-meanings"></div>
+
+        <!-- 3秒平滑倒计时条 -->
+        <div class="countdown-track">
+          <div class="countdown-fill" id="autoplay-countdown-fill"></div>
+        </div>
+      </div>
+
+      <div class="thumb-bar">
+        <button id="btn-autoplay-pause" class="btn btn-ghost flex-1">暂停</button>
+        <button id="btn-autoplay-stop" class="btn btn-danger flex-1">中断</button>
+      </div>
+    </section>
+
+    <!-- TAB 3：词库查词 -->
+    <section id="view-dict" class="view hidden">
+      <div class="search-bar">
+        <input id="dict-search-input" type="search" placeholder="搜英文或中文" autocomplete="off" />
+      </div>
+      <div class="filter-row" id="dict-filter-row">
+        <button class="chip-btn active" data-filter="all">全部</button>
+        <button class="chip-btn" data-filter="wrong">错题</button>
+        <button class="chip-btn" data-filter="vocab_book">生词</button>
+        <button class="chip-btn" data-filter="quick_mastered">快速已掌</button>
+        <button class="chip-btn" data-filter="deep_mastered">自评已掌</button>
+      </div>
+      <div id="dict-list" class="word-list"></div>
+      <div class="center-row">
+        <button id="btn-dict-more" class="btn btn-ghost hidden">加载更多</button>
+      </div>
+    </section>
+
+    <!-- TAB 4：背词记录 -->
+    <section id="view-history" class="view hidden">
+      <h2 class="step-heading">背词记录</h2>
+      <div id="history-list" class="history-list"></div>
+    </section>
+  </main>
+
+  <!-- 词条详情抽屉 -->
+  <div id="word-modal" class="modal-mask hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <span class="badge-muted" id="modal-seq">#1</span>
+        <button id="modal-close" class="icon-btn">关闭</button>
+      </div>
+      <div class="word-hero word-hero-modal" id="modal-word">abandon</div>
+      <div class="modal-audio-row">
+        <button class="audio-pill" id="modal-audio-btn">🔊 <span id="modal-phonetic"></span></button>
+        <button class="chip-btn" id="modal-vocab-btn">+ 生词</button>
+        <button class="chip-btn" id="modal-wrong-btn">移出错题</button>
+      </div>
+      <div class="meanings-box" id="modal-meanings"></div>
+      <div class="aux-body modal-aux" id="modal-aux"></div>
+    </div>
+  </div>
+
+  <!-- 底部 4 Tab 导航 -->
+  <nav id="bottom-tabs" class="bottom-tabs">
+    <button class="tab-btn active" data-tab="home">学习</button>
+    <button class="tab-btn" data-tab="vocab">生词本</button>
+    <button class="tab-btn" data-tab="dict">词库</button>
+    <button class="tab-btn" data-tab="history">记录</button>
+  </nav>
+
+  <script src="/app.js"></script>
+</body>
+</html>

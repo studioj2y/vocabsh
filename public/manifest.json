@@ -1,0 +1,9 @@
+{
+  "name": "沪考词汇 · 2026上海高考英语",
+  "short_name": "沪考词汇",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F8FB",
+  "theme_color": "#F6F8FB",
+  "lang": "zh-CN"
+}

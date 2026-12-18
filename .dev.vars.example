@@ -1,0 +1,8 @@
+# 复制本文件为 .dev.vars 后可用于本地 `npx wrangler pages dev` 调试
+# 线上部署时请在 Cloudflare Pages -> Settings -> Environment variables 中配置同名变量
+
+# Cloudflare R2 公开访问域名（不含末尾斜杠；留空则自动降级为浏览器自带语音）
+AUDIO_BASE_URL=https://audio.example.com/audio
+
+# 单人访问口令（留空则不启用口令拦截）
+ACCESS_PIN=123456

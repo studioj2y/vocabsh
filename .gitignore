@@ -1,0 +1,18 @@
+# Cloudflare Wrangler & 本地密钥（绝不提交到 GitHub）
+.wrangler/
+.dev.vars
+
+# 本地生成的音频、词典与测试数据库
+audio_out/
+*.sqlite
+*.sqlite3
+*.db
+ecdict*.csv
+
+# Python / Node / 系统临时文件
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
