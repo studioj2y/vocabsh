@@ -5,7 +5,7 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "shanghai-vocab-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "1f1a5b9a-5f77-43d5-b365-c8f7836afc85"
 
 # 在 Cloudflare Pages 控制台 Settings -> Environment variables 中配置以下变量：
 # 1. AUDIO_BASE_URL = "https://你的R2公开域名/audio" （可选，配置后自动播放 R2 MP3，未配置则用浏览器语音兜底）
