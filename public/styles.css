@@ -13,6 +13,7 @@
   --warn: #d97706;
   --warn-soft: #fffbeb;
   --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -38,8 +39,8 @@ html, body {
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 54px;
-  padding: 0 16px;
+  min-height: calc(54px + var(--safe-top));
+  padding: var(--safe-top) 16px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
