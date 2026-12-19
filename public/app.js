@@ -21,6 +21,7 @@
     batchSize: 40,
     startSeq: 1,
     endSeq: 40,
+    vocabStartLetter: "A",
     quizMode: "meaning", // meaning | spell | mixed
     bootstrap: null,
 
@@ -49,10 +50,13 @@
     autoplayActive: false,
     autoplayPaused: false,
     autoplayIdx: 0,
+    autoplayToken: 0,
+    autoplayCountdownStarted: false,
     autoplayRemainingMs: AUTOPLAY_DURATION_MS,
     autoplayStartedAt: 0,
     autoplayTimer: null,
     autoplayTick: null,
+    autoplayLoadGuard: null,
 
     // 词库分页
     dictFilter: "all",
@@ -63,6 +67,8 @@
   };
 
   let currentAudio = null;
+  const autoplayAudioEl = new Audio();
+  autoplayAudioEl.preload = "auto";
 
   // ---------- API 封装 ----------
   async function api(path, options = {}) {
@@ -124,6 +130,12 @@
       currentAudio.pause();
       currentAudio = null;
     }
+    autoplayAudioEl.onplaying = null;
+    autoplayAudioEl.onended = null;
+    autoplayAudioEl.onerror = null;
+    try {
+      autoplayAudioEl.pause();
+    } catch {}
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -171,6 +183,7 @@
 
   function showView(name, { pushHistory = true, title = "" } = {}) {
     if (app.currentView === "autoplay" && name !== "autoplay") {
+      app.autoplayToken += 1;
       clearAutoplayTimers();
       app.autoplayActive = false;
       app.autoplayPaused = false;
@@ -427,10 +440,15 @@
     $("cnt-wrong").textContent = stats.wrong_count || 0;
     $("cnt-vocab").textContent = stats.vocab_book_count || 0;
 
+    document.querySelectorAll("#review-source-grid .pill-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.source === app.reviewSource);
+    });
+
     app.startSeq = isNew ? Math.min(total, lastSeq + 1) : 1;
     app.endSeq = Math.min(total, app.startSeq + app.batchSize - 1);
     $("input-start-seq").value = app.startSeq;
     $("input-end-seq").value = app.endSeq;
+    $("select-vocab-letter").value = app.vocabStartLetter || "A";
 
     updateScopeSeqVisibility();
     syncBatchSizeUI();
@@ -440,10 +458,16 @@
   function updateScopeSeqVisibility() {
     const isNew = app.taskType === "new";
     const isRange = !isNew && app.reviewSource === "range";
+    const isVocab = !isNew && app.reviewSource === "vocab_book";
     $("seq-adjust-box").classList.toggle("hidden", !isNew && !isRange);
     $("seq-end-wrap").classList.toggle("hidden", !isRange);
+    $("vocab-letter-box").classList.toggle("hidden", !isVocab);
     $("seq-adjust-label").textContent = isNew ? "起始序号" : "序号区间";
   }
+
+  $("select-vocab-letter").addEventListener("change", (e) => {
+    app.vocabStartLetter = e.target.value || "A";
+  });
 
   function syncBatchSizeUI() {
     $("batch-size-display").textContent = app.batchSize;
@@ -486,6 +510,7 @@
     try {
       app.startSeq = Math.max(1, Number($("input-start-seq").value) || 1);
       app.endSeq = Math.max(app.startSeq, Number($("input-end-seq").value) || app.startSeq + app.batchSize - 1);
+      app.vocabStartLetter = $("select-vocab-letter").value || "A";
       const data = await api("/session/prepare", {
         method: "POST",
         body: JSON.stringify({
@@ -495,10 +520,15 @@
           batch_size: app.batchSize,
           start_seq: app.startSeq,
           end_seq: app.endSeq,
+          start_letter: app.reviewSource === "vocab_book" ? app.vocabStartLetter : undefined,
         }),
       });
       if (!data.words || !data.words.length) {
-        alert("暂无词条");
+        alert(
+          app.taskType === "review" && app.reviewSource === "vocab_book" && app.vocabStartLetter !== "A"
+            ? `${app.vocabStartLetter} 及之后暂无生词`
+            : "暂无词条"
+        );
         return;
       }
       app.batchWords = data.words;
@@ -993,16 +1023,16 @@
     if (w) openWordModal(w);
   });
 
-  $("btn-quiz-vocab").addEventListener("click", () => {
+  $("btn-quiz-vocab").addEventListener("click", async () => {
     if (!app.vocabWords.length) return;
     app.taskType = "review";
     app.reviewSource = "vocab_book";
-    app.batchWords = [...app.vocabWords];
-    app.scopeLabel = `生词本 (${app.vocabWords.length}词)`;
-    openEntryStep();
+    if (!app.bootstrap) await loadBootstrap();
+    else if (app.bootstrap.stats) app.bootstrap.stats.vocab_book_count = app.vocabWords.length;
+    openScopeStep();
   });
 
-  // --- 3 秒单词连读轮播 ---
+  // --- 3 秒单词连读轮播（预加载 + 等音频就绪并播完后再切词） ---
   function clearAutoplayTimers() {
     if (app.autoplayTimer) {
       clearTimeout(app.autoplayTimer);
@@ -1011,6 +1041,20 @@
     if (app.autoplayTick) {
       clearInterval(app.autoplayTick);
       app.autoplayTick = null;
+    }
+    if (app.autoplayLoadGuard) {
+      clearTimeout(app.autoplayLoadGuard);
+      app.autoplayLoadGuard = null;
+    }
+  }
+
+  function prefetchAutoplayAudio(fromIdx) {
+    if (!app.audioBaseUrl) return;
+    for (let offset = 1; offset <= 2; offset++) {
+      const nextWord = app.vocabWords[fromIdx + offset];
+      if (!nextWord) break;
+      const url = `${app.audioBaseUrl}/${app.accent}/${wordToSlug(nextWord.word)}.mp3`;
+      fetch(url).catch(() => {});
     }
   }
 
@@ -1025,7 +1069,10 @@
   }
 
   function renderAutoplayWord() {
+    app.autoplayToken += 1;
+    const token = app.autoplayToken;
     clearAutoplayTimers();
+    stopAudio();
     if (!app.autoplayActive) return;
 
     if (app.autoplayIdx >= app.vocabWords.length) {
@@ -1035,19 +1082,143 @@
 
     const w = app.vocabWords[app.autoplayIdx];
     const total = app.vocabWords.length;
+    app.autoplayCountdownStarted = false;
+    app.autoplayRemainingMs = AUTOPLAY_DURATION_MS;
+
     $("topbar-title").textContent = `连读 ${app.autoplayIdx + 1} / ${total}`;
     $("autoplay-progress-fill").style.width = `${((app.autoplayIdx + 1) / total) * 100}%`;
     $("autoplay-seq-badge").textContent = `#${w.seq_id}`;
     $("autoplay-word").textContent = w.word;
     $("autoplay-phonetic").textContent = w.phonetic ? `/${w.phonetic}/` : "读音";
     $("autoplay-meanings").innerHTML = renderMeaningsHtml(w);
+    $("autoplay-countdown-fill").style.width = "100%";
+    $("autoplay-timer-badge").textContent = app.audioBaseUrl ? "加载中" : "3s";
 
-    playWordAudio(w.word);
-    scheduleAutoplayStep(AUTOPLAY_DURATION_MS);
+    prefetchAutoplayAudio(app.autoplayIdx);
+    playAutoplayWordSynced(w.word, token);
   }
 
-  function scheduleAutoplayStep(durationMs) {
-    clearAutoplayTimers();
+  function playAutoplayWordSynced(word, token) {
+    let countdownDone = false;
+    let audioDone = false;
+
+    const isStale = () => token !== app.autoplayToken || !app.autoplayActive || app.autoplayPaused;
+
+    const maybeAdvance = () => {
+      if (isStale()) return;
+      if (countdownDone && audioDone) {
+        app.autoplayIdx += 1;
+        renderAutoplayWord();
+      }
+    };
+
+    const beginCountdownOnce = () => {
+      if (isStale() || app.autoplayCountdownStarted) return;
+      app.autoplayCountdownStarted = true;
+      if (app.autoplayLoadGuard) {
+        clearTimeout(app.autoplayLoadGuard);
+        app.autoplayLoadGuard = null;
+      }
+      scheduleAutoplayStep(AUTOPLAY_DURATION_MS, () => {
+        countdownDone = true;
+        if (!audioDone && !isStale()) {
+          $("autoplay-timer-badge").textContent = "播音中";
+        }
+        maybeAdvance();
+      });
+    };
+
+    const markAudioDone = () => {
+      if (isStale() || audioDone) return;
+      audioDone = true;
+      if (!app.autoplayCountdownStarted) {
+        beginCountdownOnce();
+      }
+      maybeAdvance();
+    };
+
+    const runSpeechFallback = () => {
+      if (isStale()) return;
+      if (!("speechSynthesis" in window)) {
+        beginCountdownOnce();
+        markAudioDone();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(word);
+      u.lang = app.accent === "uk" ? "en-GB" : "en-US";
+      u.rate = 0.92;
+      const speechGuard = setTimeout(() => markAudioDone(), 4000);
+      u.onstart = () => {
+        if (!isStale()) beginCountdownOnce();
+      };
+      u.onend = () => {
+        clearTimeout(speechGuard);
+        markAudioDone();
+      };
+      u.onerror = () => {
+        clearTimeout(speechGuard);
+        markAudioDone();
+      };
+      beginCountdownOnce();
+      window.speechSynthesis.speak(u);
+    };
+
+    if (!app.audioBaseUrl) {
+      runSpeechFallback();
+      return;
+    }
+
+    const url = `${app.audioBaseUrl}/${app.accent}/${wordToSlug(word)}.mp3`;
+    autoplayAudioEl.onplaying = () => {
+      if (isStale()) return;
+      beginCountdownOnce();
+    };
+    autoplayAudioEl.onended = () => {
+      if (isStale()) return;
+      markAudioDone();
+    };
+    autoplayAudioEl.onerror = () => {
+      if (isStale()) return;
+      if (app.autoplayLoadGuard) {
+        clearTimeout(app.autoplayLoadGuard);
+        app.autoplayLoadGuard = null;
+      }
+      runSpeechFallback();
+    };
+
+    // 弱网兜底：若 5 秒仍未开始播放，降级为浏览器语音并启动倒计时，避免卡死
+    app.autoplayLoadGuard = setTimeout(() => {
+      if (isStale() || app.autoplayCountdownStarted) return;
+      try {
+        autoplayAudioEl.pause();
+      } catch {}
+      runSpeechFallback();
+    }, 5000);
+
+    autoplayAudioEl.src = url;
+    const playPromise = autoplayAudioEl.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        if (isStale()) return;
+        if (app.autoplayLoadGuard) {
+          clearTimeout(app.autoplayLoadGuard);
+          app.autoplayLoadGuard = null;
+        }
+        runSpeechFallback();
+      });
+    }
+  }
+
+  function scheduleAutoplayStep(durationMs, onComplete) {
+    if (app.autoplayTimer) {
+      clearTimeout(app.autoplayTimer);
+      app.autoplayTimer = null;
+    }
+    if (app.autoplayTick) {
+      clearInterval(app.autoplayTick);
+      app.autoplayTick = null;
+    }
     app.autoplayRemainingMs = durationMs;
     app.autoplayStartedAt = Date.now();
 
@@ -1066,12 +1237,22 @@
     updateCountdown();
     app.autoplayTick = setInterval(updateCountdown, 60);
     app.autoplayTimer = setTimeout(() => {
-      app.autoplayIdx += 1;
-      renderAutoplayWord();
+      if (app.autoplayTick) {
+        clearInterval(app.autoplayTick);
+        app.autoplayTick = null;
+      }
+      fill.style.width = "0%";
+      if (typeof onComplete === "function") {
+        onComplete();
+      } else {
+        app.autoplayIdx += 1;
+        renderAutoplayWord();
+      }
     }, durationMs);
   }
 
   function stopAutoplay(goBackToVocab = true, finishNotice = "") {
+    app.autoplayToken += 1;
     clearAutoplayTimers();
     app.autoplayActive = false;
     app.autoplayPaused = false;
@@ -1096,15 +1277,26 @@
     if (!app.autoplayActive) return;
     if (!app.autoplayPaused) {
       app.autoplayPaused = true;
-      const elapsed = Date.now() - app.autoplayStartedAt;
-      app.autoplayRemainingMs = Math.max(200, app.autoplayRemainingMs - elapsed);
+      app.autoplayToken += 1;
+      if (app.autoplayCountdownStarted) {
+        const elapsed = Date.now() - app.autoplayStartedAt;
+        app.autoplayRemainingMs = Math.max(200, app.autoplayRemainingMs - elapsed);
+      }
       clearAutoplayTimers();
+      stopAudio();
       $("autoplay-timer-badge").textContent = "暂停";
       $("btn-autoplay-pause").textContent = "继续";
     } else {
       app.autoplayPaused = false;
       $("btn-autoplay-pause").textContent = "暂停";
-      scheduleAutoplayStep(app.autoplayRemainingMs);
+      if (!app.autoplayCountdownStarted) {
+        renderAutoplayWord();
+      } else {
+        scheduleAutoplayStep(app.autoplayRemainingMs, () => {
+          app.autoplayIdx += 1;
+          renderAutoplayWord();
+        });
+      }
     }
   });
 
