@@ -73,6 +73,7 @@ function hydrateWord(row) {
       deep_wrong: row.deep_wrong || 0,
       deep_streak: row.deep_streak || 0,
       deep_next_review_at: row.deep_next_review_at || null,
+      total_wrong: (row.quick_wrong || 0) + (row.deep_wrong || 0),
     },
   };
 }
@@ -256,12 +257,23 @@ export async function onRequest(context) {
         rows = res.results || [];
         scopeLabel = `错题本复习 (${rows.length}词)`;
       } else if (reviewSource === "vocab_book" || reviewSource === "starred") {
-        const res = await db
-          .prepare(`${WORD_SELECT} WHERE p.is_starred = 1 ORDER BY w.seq_id ASC LIMIT ?`)
-          .bind(userId, batchSize)
-          .all();
-        rows = res.results || [];
-        scopeLabel = `生词本复习 (${rows.length}词)`;
+        const rawLetter = String(body.start_letter || "").trim().toUpperCase();
+        const startLetter = /^[A-Z]$/.test(rawLetter) ? rawLetter : "";
+        if (startLetter && startLetter !== "A") {
+          const res = await db
+            .prepare(`${WORD_SELECT} WHERE p.is_starred = 1 AND UPPER(w.initial_letter) >= ? ORDER BY w.seq_id ASC LIMIT ?`)
+            .bind(userId, startLetter, batchSize)
+            .all();
+          rows = res.results || [];
+          scopeLabel = `生词本 ${startLetter}起 (${rows.length}词)`;
+        } else {
+          const res = await db
+            .prepare(`${WORD_SELECT} WHERE p.is_starred = 1 ORDER BY w.seq_id ASC LIMIT ?`)
+            .bind(userId, batchSize)
+            .all();
+          rows = res.results || [];
+          scopeLabel = `生词本复习 (${rows.length}词)`;
+        }
       } else if (reviewSource === "range") {
         const startSeq = Math.max(1, Number(body.start_seq) || 1);
         const endSeq = Math.max(startSeq, Number(body.end_seq) || startSeq + batchSize - 1);
@@ -445,6 +457,13 @@ export async function onRequest(context) {
             .bind(seqId, nowIso, userId)
             .run();
         }
+      } else if (quality < 5) {
+        // 本轮重测中再次答错或标记不熟悉，同样累计到做错/不熟次数，便于后期做「易错词抽查」
+        const wrongCol = track === "deep" ? "deep_wrong" : "quick_wrong";
+        await db
+          .prepare(`UPDATE word_progress SET ${wrongCol} = ${wrongCol} + 1 WHERE user_id = ? AND word_id = ?`)
+          .bind(userId, wordId)
+          .run();
       }
 
       return json({ ok: true });
