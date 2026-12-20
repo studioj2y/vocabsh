@@ -6,10 +6,7 @@
   <meta name="theme-color" content="#F6F8FB" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="沪考词汇" />
   <title>沪考词汇 · 2026上海高考英语</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -81,40 +78,6 @@
             <span class="muted">至</span>
             <input type="number" id="input-end-seq" min="1" max="4300" value="40" />
           </span>
-        </div>
-      </div>
-
-      <div id="vocab-letter-box" class="block hidden">
-        <div class="field-label">起始字母</div>
-        <div class="letter-select-row">
-          <select id="select-vocab-letter" class="letter-select" aria-label="起始字母">
-            <option value="A">A（从头）</option>
-            <option value="B">B</option>
-            <option value="C">C</option>
-            <option value="D">D</option>
-            <option value="E">E</option>
-            <option value="F">F</option>
-            <option value="G">G</option>
-            <option value="H">H</option>
-            <option value="I">I</option>
-            <option value="J">J</option>
-            <option value="K">K</option>
-            <option value="L">L</option>
-            <option value="M">M</option>
-            <option value="N">N</option>
-            <option value="O">O</option>
-            <option value="P">P</option>
-            <option value="Q">Q</option>
-            <option value="R">R</option>
-            <option value="S">S</option>
-            <option value="T">T</option>
-            <option value="U">U</option>
-            <option value="V">V</option>
-            <option value="W">W</option>
-            <option value="X">X</option>
-            <option value="Y">Y</option>
-            <option value="Z">Z</option>
-          </select>
         </div>
       </div>
 
@@ -314,6 +277,32 @@
       <div id="vocab-list" class="word-list"></div>
     </section>
 
+    <!-- 生词本：从指定单词开始刷词的数量选择 -->
+    <section id="view-vocab-scope" class="view hidden">
+      <div class="scope-summary-pill" id="vocab-scope-pill"></div>
+      <h2 class="step-heading">刷词数量</h2>
+
+      <div class="block">
+        <div class="stepper-row">
+          <button class="step-btn" id="btn-vsize-minus">−10</button>
+          <div class="stepper-val"><span id="vocab-size-display">20</span> <small>词</small></div>
+          <button class="step-btn" id="btn-vsize-plus">+10</button>
+        </div>
+        <div class="quick-size-row" id="vocab-quick-size-row">
+          <button class="chip-btn" data-size="10">10</button>
+          <button class="chip-btn" data-size="20">20</button>
+          <button class="chip-btn" data-size="30">30</button>
+          <button class="chip-btn" data-size="40">40</button>
+          <button class="chip-btn" data-size="all">全部</button>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <button id="btn-vocab-scope-start" class="btn btn-primary btn-block">开始刷词</button>
+      </div>
+    </section>
+
+
     <!-- 生词本连读轮播界面 -->
     <section id="view-autoplay" class="view hidden">
       <div class="progress-bar-wrap">
@@ -387,6 +376,9 @@
       </div>
       <div class="meanings-box" id="modal-meanings"></div>
       <div class="aux-body modal-aux" id="modal-aux"></div>
+      <div id="modal-vocab-action" class="bottom-cta hidden" style="margin-top:16px;">
+        <button id="btn-modal-vocab-start" class="btn btn-primary btn-block">从这里开始刷词</button>
+      </div>
     </div>
   </div>
 
