@@ -280,6 +280,32 @@
       <div id="vocab-list" class="word-list"></div>
     </section>
 
+    <!-- 生词本：从指定单词开始刷词的数量选择 -->
+    <section id="view-vocab-scope" class="view hidden">
+      <div class="scope-summary-pill" id="vocab-scope-pill"></div>
+      <h2 class="step-heading">刷词数量</h2>
+
+      <div class="block">
+        <div class="stepper-row">
+          <button class="step-btn" id="btn-vsize-minus">−10</button>
+          <div class="stepper-val"><span id="vocab-size-display">20</span> <small>词</small></div>
+          <button class="step-btn" id="btn-vsize-plus">+10</button>
+        </div>
+        <div class="quick-size-row" id="vocab-quick-size-row">
+          <button class="chip-btn" data-size="10">10</button>
+          <button class="chip-btn" data-size="20">20</button>
+          <button class="chip-btn" data-size="30">30</button>
+          <button class="chip-btn" data-size="40">40</button>
+          <button class="chip-btn" data-size="all">全部</button>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <button id="btn-vocab-scope-start" class="btn btn-primary btn-block">开始刷词</button>
+      </div>
+    </section>
+
+
     <!-- 生词本连读轮播界面 -->
     <section id="view-autoplay" class="view hidden">
       <div class="progress-bar-wrap">
@@ -353,6 +379,9 @@
       </div>
       <div class="meanings-box" id="modal-meanings"></div>
       <div class="aux-body modal-aux" id="modal-aux"></div>
+      <div id="modal-vocab-action" class="bottom-cta hidden" style="margin-top:16px;">
+        <button id="btn-modal-vocab-start" class="btn btn-primary btn-block">从这里开始刷词</button>
+      </div>
     </div>
   </div>
 
